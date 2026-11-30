@@ -1,0 +1,168 @@
+import React, {useMemo,useRef,useState} from 'react';
+import {Animated, Easing, FlatList, Keyboard, PanResponder, Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
+import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
+import {useFonts} from 'expo-font';
+import {StatusBar} from 'expo-status-bar';
+import {semanticTokens} from './tokens';
+import RestaurantMap from './RestaurantMap';
+import {type Category, categories, hasVerifiedNightHours} from './restaurants';
+
+import {useRestaurantSearch} from './useRestaurantSearch';
+
+const AnimatedSafeArea = Animated.createAnimatedComponent(SafeAreaView);
+
+type Mode = 'light' | 'dark';
+
+const clampFraction = (value: number) => Math.max(0.22, Math.min(0.86, value));
+
+function Home() {
+  const [nightOnly,setNightOnly] = useState(false);
+  const [transition] = useState(() => new Animated.Value(0));
+  const surfaces = useMemo(() => {
+    const blend = (light: string, dark: string) => transition.interpolate({
+      inputRange:[0,1], outputRange:[light,dark],
+    });
+    const {light,dark} = semanticTokens['bg/surface'];
+    return {
+      canvas:blend(semanticTokens['bg/canvas'].light, semanticTokens['bg/canvas'].dark),
+      surface:blend(light,dark),
+      subtle:blend(semanticTokens['bg/subtle'].light, semanticTokens['bg/subtle'].dark),
+      button:blend(light,'#FFE29A'),
+    };
+  },[transition]);
+  function toggleNight() {
+    setNightOnly(!nightOnly);
+    Animated.timing(transition, {
+      toValue:nightOnly ? 0 : 1, duration:240,
+      easing:Easing.inOut(Easing.ease), useNativeDriver:false,
+    }).start();
+  }
+  const mode = nightOnly ? 'dark' : 'light';
+  const s = styles[mode];
+  const [focused,setFocused] = useState(false);
+  const [query,setQuery] = useState('');
+  const [category,setCategory] = useState<Category>('전체');
+  const [height,setHeight] = useState(0);
+  const [fraction] = useState(() => new Animated.Value(0.36));
+  const start = useRef(0.36);
+
+  const [rect,setRect] = useState('127.048,37.540,127.062,37.550');
+  const search = useRestaurantSearch(rect,query,category);
+  const places = useMemo(() => nightOnly ? search.places.filter(hasVerifiedNightHours) : search.places,[search.places,nightOnly]);
+  // PanResponder stores these callbacks; ref access happens only during touch events.
+  // eslint-disable-next-line react-hooks/refs
+  const drag = useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponder: (_,g) => Math.abs(g.dy)>3,
+    onPanResponderGrant: () => {
+      fraction.stopAnimation(value => { start.current = value; });
+      Keyboard.dismiss();
+    },
+    onPanResponderMove: (_,g) => {
+      fraction.setValue(clampFraction(start.current - g.dy / Math.max(height,1)));
+    },
+    onPanResponderRelease: (_,g) => {
+      const momentum = Math.max(-64, Math.min(64, g.vy * 120));
+      const target = clampFraction(start.current - (g.dy + momentum) / Math.max(height,1));
+      Animated.spring(fraction, {
+        toValue: target, stiffness: 240, damping: 30, mass: 1,
+        overshootClamping: true, restDisplacementThreshold: 0.0005,
+        restSpeedThreshold: 0.001, useNativeDriver: false,
+      }).start();
+    },
+  }),[height,fraction]);
+
+  return <AnimatedSafeArea style={[s.screen,{backgroundColor:surfaces.canvas}]}>
+    <StatusBar style={nightOnly ? 'light' : 'dark'}/>
+    <View style={s.toolbar}>
+      <Animated.View style={[s.searchField, focused && s.searchFocused,{backgroundColor:focused ? surfaces.surface : surfaces.subtle}]}>
+        <View pointerEvents="none" style={s.searchIcon}>
+          <View style={s.lens}/><View style={s.stem}/>
+        </View>
+        <TextInput style={s.search} accessibilityLabel="음식점 검색" placeholder="음식점 이름이나 메뉴 검색"
+          keyboardAppearance={mode} placeholderTextColor={semanticTokens['text/tertiary'][mode]} value={query} onChangeText={setQuery}
+          onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+          underlineColorAndroid="transparent" returnKeyType="search" clearButtonMode="while-editing"/>
+      </Animated.View>
+      <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
+        {categories.map(item => <Pressable key={item} accessibilityRole="button" accessibilityState={{selected:item===category}}
+          onPress={() => {setCategory(item); Keyboard.dismiss();}} style={s.chipTarget}>
+          <View style={[s.chip,item===category && s.active]}>
+          <Text style={[s.chipLabel,item===category && s.activeLabel]}>{item}</Text>
+          </View>
+        </Pressable>)}
+      </ScrollView>
+    </View>
+    <View style={s.body} onLayout={e=>setHeight(e.nativeEvent.layout.height)}>
+      <RestaurantMap onBounds={setRect} places={places} nightOnly={nightOnly}/>
+      <Animated.View style={[s.sheet,{backgroundColor:surfaces.surface,height:Animated.multiply(height,fraction)}]}>
+        <View {...drag.panHandlers} style={s.handleArea} accessible accessibilityRole="adjustable" accessibilityLabel="음식점 목록 높이"
+          accessibilityActions={[{name:'increment'},{name:'decrement'}]} onAccessibilityAction={e=>{
+            const delta = e.nativeEvent.actionName === 'increment' ? 0.2 : -0.2;
+            fraction.stopAnimation(value => fraction.setValue(clampFraction(value + delta)));
+          }}>
+          <View style={s.handle}/><Text style={s.title}>음식점 <Text style={s.count}>{places.length}</Text></Text>
+        </View>
+        <FlatList data={places} keyExtractor={item=>item.id} keyboardShouldPersistTaps="handled"
+          ListEmptyComponent={<View><Text style={s.meta}>{search.message || (nightOnly ? '이 지역에서 야간 영업시간이 확인된 음식점이 아직 없어요.' : '검색 조건에 맞는 음식점이 없어요.')}</Text>
+            {!!search.message && search.message !== '음식점을 불러오는 중이에요.' && <Text accessibilityRole="button" onPress={search.retry} style={s.name}>다시 시도</Text>}</View>}
+          contentContainerStyle={s.list} renderItem={({item})=><View style={s.row}>
+            <Text style={s.name}>{item.name}</Text><Text style={s.meta}>{item.category.split(' > ').pop()} · {item.address}</Text>
+          </View>}/>
+      </Animated.View>
+      <Animated.View style={[s.nightButton,{backgroundColor:surfaces.button}]}>
+      <Pressable style={s.nightTarget} accessibilityRole="switch" accessibilityLabel="야간 영업 음식점 필터"
+        accessibilityState={{checked:nightOnly}} onPress={toggleNight}>
+        {nightOnly ? <Text style={s.off}>off</Text> : <View style={s.moon}><View style={s.moonCutout}/></View>}
+      </Pressable>
+      </Animated.View>
+    </View>
+  </AnimatedSafeArea>;
+}
+export default function App() {
+  const [loaded, error] = useFonts({
+    'Pretendard-Regular': require('./assets/fonts/Pretendard-Regular.otf'),
+    'Pretendard-Medium': require('./assets/fonts/Pretendard-Medium.otf'),
+    'Pretendard-SemiBold': require('./assets/fonts/Pretendard-SemiBold.otf'),
+    'Pretendard-Bold': require('./assets/fonts/Pretendard-Bold.otf'),
+  });
+  if (!loaded && !error) return null;
+  return <SafeAreaProvider><Home/></SafeAreaProvider>;
+}
+function makeStyles(mode: Mode) {
+  const color = (name: keyof typeof semanticTokens) => semanticTokens[name][mode];
+  return StyleSheet.create({
+  nightButton:{position:'absolute',top:12,right:16,width:44,height:44,borderRadius:22,
+    backgroundColor:color('bg/surface'),alignItems:'center',justifyContent:'center',boxShadow:'0px 2px 10px rgba(0,0,0,0.18)'},
+  nightTarget:{width:'100%',height:'100%',alignItems:'center',justifyContent:'center'},
+  moon:{width:22,height:22,borderRadius:11,overflow:'hidden',backgroundColor:'#F4B625'},
+  moonCutout:{position:'absolute',width:20,height:20,borderRadius:10,top:-4,left:7,backgroundColor:color('bg/surface')},
+  off:{fontFamily:'Pretendard-Bold',fontSize:16,color:'#30230D'},
+
+  screen:{flex:1,backgroundColor:color('bg/canvas')},body:{flex:1},toolbar:{paddingTop:8,gap:2},
+  searchField:{
+    marginHorizontal:20, minHeight:46, borderRadius:14, backgroundColor:color('bg/subtle'),
+    borderWidth:1, borderColor:color('border/default'), flexDirection:'row', alignItems:'center',
+  },
+  searchFocused:{borderColor:color('border/focus'),backgroundColor:color('bg/surface')},
+  searchIcon:{width:18,height:18,marginLeft:14,marginRight:9},
+  lens:{width:13,height:13,borderWidth:1.8,borderColor:color('text/secondary'),borderRadius:7},
+  stem:{position:'absolute',width:7,height:2,top:12,left:10,backgroundColor:color('text/secondary'),transform:[{rotate:'45deg'}]},
+  search:{flex:1,minHeight:44,paddingVertical:8,paddingRight:12,fontFamily:'Pretendard-Regular',fontSize:15,color:color('text/primary')},
+  chips:{gap:4,paddingHorizontal:20,paddingBottom:2},
+  chipTarget:{minHeight:44,minWidth:44,justifyContent:'center',alignItems:'center'},
+  chip:{paddingHorizontal:12,paddingVertical:5,borderRadius:20,backgroundColor:color('bg/subtle')},
+  chipLabel:{fontFamily:'Pretendard-Medium',fontSize:12,lineHeight:18,color:color('text/secondary')},
+  activeLabel:{color:color('text/on-brand')},
+  active:{backgroundColor:color('brand/solid')},
+  sheet:{
+    marginTop:-20, borderTopLeftRadius:20, borderTopRightRadius:20,
+    backgroundColor:color('bg/surface'),
+    boxShadow:'0px -3px 14px rgba(23, 23, 25, 0.10)',
+  },
+  handleArea:{paddingHorizontal:20,paddingTop:8,paddingBottom:10},handle:{width:36,height:4,borderRadius:2,backgroundColor:color('border/input'),alignSelf:'center',marginBottom:12},
+  title:{fontSize:20,fontFamily:'Pretendard-Bold',color:color('text/primary')},count:{color:color('brand/text')},list:{paddingHorizontal:20},
+  row:{gap:4,paddingVertical:14,borderTopWidth:StyleSheet.hairlineWidth,borderColor:color('border/default')},
+  name:{fontSize:17,fontFamily:'Pretendard-SemiBold',color:color('text/primary')},meta:{fontFamily:'Pretendard-Regular',fontSize:14,color:color('text/secondary'),lineHeight:21},
+});
+}
+const styles = {light:makeStyles('light'), dark:makeStyles('dark')};
