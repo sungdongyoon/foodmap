@@ -46,8 +46,13 @@ function Home() {
   const [fraction] = useState(() => new Animated.Value(0.36));
   const start = useRef(0.36);
 
-  const [rect,setRect] = useState('127.048,37.540,127.062,37.550');
-  const search = useRestaurantSearch(rect,query,category);
+  const [visibleRect,setVisibleRect] = useState<string | null>(null);
+  const [searchRect,setSearchRect] = useState<string | null>(null);
+  function onMapBounds(rect:string) {
+    setVisibleRect(rect);
+    setSearchRect(previous => previous ?? rect);
+  }
+  const search = useRestaurantSearch(searchRect,query,category);
   const places = useMemo(() => nightOnly ? search.places.filter(hasVerifiedNightHours) : search.places,[search.places,nightOnly]);
   // PanResponder stores these callbacks; ref access happens only during touch events.
   // eslint-disable-next-line react-hooks/refs
@@ -93,7 +98,7 @@ function Home() {
       </ScrollView>
     </View>
     <View style={s.body} onLayout={e=>setHeight(e.nativeEvent.layout.height)}>
-      <RestaurantMap onBounds={setRect} places={places} nightOnly={nightOnly}/>
+      <RestaurantMap onBounds={onMapBounds} places={places} nightOnly={nightOnly}/>
       <Animated.View style={[s.sheet,{backgroundColor:surfaces.surface,height:Animated.multiply(height,fraction)}]}>
         <View {...drag.panHandlers} style={s.handleArea} accessible accessibilityRole="adjustable" accessibilityLabel="음식점 목록 높이"
           accessibilityActions={[{name:'increment'},{name:'decrement'}]} onAccessibilityAction={e=>{
@@ -109,6 +114,12 @@ function Home() {
             <Text style={s.name}>{item.name}</Text><Text style={s.meta}>{item.category.split(' > ').pop()} · {item.address}</Text>
           </View>}/>
       </Animated.View>
+      {visibleRect && visibleRect !== searchRect && (
+        <Pressable accessibilityRole="button" style={s.searchAreaButton} hitSlop={{top:5,bottom:5}}
+          onPress={() => setSearchRect(visibleRect)}>
+          <Text style={s.searchAreaLabel}>이 지역에서 검색하기</Text>
+        </Pressable>
+      )}
       <Animated.View style={[s.nightButton,{backgroundColor:surfaces.button}]}>
       <Pressable style={s.nightTarget} accessibilityRole="switch" accessibilityLabel="야간 영업 음식점 필터"
         accessibilityState={{checked:nightOnly}} onPress={toggleNight}>
@@ -131,6 +142,9 @@ export default function App() {
 function makeStyles(mode: Mode) {
   const color = (name: keyof typeof semanticTokens) => semanticTokens[name][mode];
   return StyleSheet.create({
+  searchAreaButton:{position:'absolute',top:12,alignSelf:'center',minHeight:34,paddingHorizontal:16,
+    justifyContent:'center',borderRadius:22,backgroundColor:color('bg/surface'),boxShadow:'0px 2px 10px rgba(0,0,0,0.18)'},
+  searchAreaLabel:{fontFamily:'Pretendard-SemiBold',fontSize:13,color:color('brand/text')},
   nightButton:{position:'absolute',top:12,right:16,width:44,height:44,borderRadius:22,
     backgroundColor:color('bg/surface'),alignItems:'center',justifyContent:'center',boxShadow:'0px 2px 10px rgba(0,0,0,0.18)'},
   nightTarget:{width:'100%',height:'100%',alignItems:'center',justifyContent:'center'},

@@ -93,6 +93,9 @@ export default function RestaurantMap({places,nightOnly,onBounds}: {onBounds:(re
   useEffect(() => {
     if (status === 'ready') web.current?.injectJavaScript(`document.body.classList.toggle('night', ${nightOnly});window.showPlaces(${JSON.stringify(places.map(({id,name,lat,lng})=>({id,name,lat,lng})))});true;`);
   }, [places,status,nightOnly]);
+  useEffect(() => {
+    if (!key || !baseUrl || status === 'error') onBounds('127.048,37.540,127.062,37.550');
+  },[status,onBounds]);
   if (!key || !baseUrl || status === 'error') return (
     <View style={{flex:1,alignItems:'center',justifyContent:'center',backgroundColor:semanticTokens['bg/subtle'][mode]}}>
       <Text style={{fontFamily:'Pretendard-Regular',color:semanticTokens['text/primary'][mode]}}>{key && baseUrl ? '네이버 지도를 불러오지 못했어요.' : '네이버 지도 연결 설정이 필요해요.'}</Text>

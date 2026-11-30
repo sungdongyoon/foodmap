@@ -16,11 +16,12 @@ function apiOrigin() {
   throw new Error('음식점 검색 서버 주소를 설정해 주세요.');
 }
 
-export function useRestaurantSearch(rect:string,query:string,category:Category) {
+export function useRestaurantSearch(rect:string | null,query:string,category:Category) {
   const [places,setPlaces] = useState<Restaurant[]>([]);
   const [message,setMessage] = useState('');
   const [attempt,setAttempt] = useState(0);
   useEffect(() => {
+    if (!rect) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       setMessage('음식점을 불러오는 중이에요.');
