@@ -39,3 +39,9 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## 커밋 메시지
+
+- Conventional Commits 형식으로 작성한다. 제목은 `유형: 한글 요약`을 사용하고, 변경 범위를 밝히면 더 명확할 때는 `유형(범위): 한글 요약`을 사용한다.
+- 변경 목적에 따라 기능 추가는 `feat`, 오류 수정은 `fix`, 성능 개선은 `perf`, 동작을 유지하는 구조 개선은 `refactor`, 문서는 `docs`, 테스트는 `test`, 빌드는 `build`, CI는 `ci`, 코드 서식은 `style`, 기타 유지보수는 `chore`를 사용한다.
+- 서로 독립적인 변경은 목적별로 커밋한다. 예: `feat(지도): 이동한 지역에서 음식점 검색 버튼 추가`, `fix(검색): 인증키 이중 인코딩 수정`.
