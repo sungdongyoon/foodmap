@@ -8,7 +8,7 @@ import type {Restaurant} from './restaurants';
 const key = process.env.EXPO_PUBLIC_NAVER_MAP_KEY_ID;
 const baseUrl = process.env.EXPO_PUBLIC_NAVER_MAP_WEB_URL;
 const source = {baseUrl, html: `<!DOCTYPE html><html lang="ko"><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>html,body,#map{margin:0;width:100%;height:100%}#map{transition:filter 240ms ease-in-out}@media(prefers-reduced-motion:reduce){#map{transition:none}}body.night #map{filter:invert(.92) hue-rotate(180deg) saturate(.65)}.cluster{display:grid;place-items:center;box-sizing:border-box;width:40px;height:40px;border:2px solid white;border-radius:50%;background:#0054d1;color:white;font:600 14px system-ui;box-shadow:0 2px 6px #0003}body.night .cluster{filter:invert(1) hue-rotate(180deg)}</style><div id="map"></div>
+<style>html,body,#map{margin:0;width:100%;height:100%}#map{transition:filter 240ms ease-in-out}@media(prefers-reduced-motion:reduce){#map{transition:none}}body.night #map{filter:invert(.92)}#map img{filter:saturate(.6)}.cluster{display:grid;place-items:center;box-sizing:border-box;width:40px;height:40px;border:2px solid #24291E;border-radius:50%;background:#D5F56C;color:#24291E;font:600 14px system-ui;box-shadow:0 2px 6px #0003}body.night .cluster{filter:invert(1)}.place-pin{width:16px;height:16px;border-radius:50%;background:#D5F56C;border:3px solid #24291E;box-shadow:0 0 0 4px #d5f56c55}body.night .place-pin{filter:invert(1)}</style><div id="map"></div>
 <script>
 const notify = message => window.ReactNativeWebView.postMessage(message);
 window.navermap_authFailure = () => notify('error');
@@ -58,7 +58,8 @@ function renderRestaurantMap(){
        Object.assign(existing,{lat,lng,count:group.count});
        continue;
      }
-     const options = {map,position:new naver.maps.LatLng(lat,lng),title:group.first.name};
+     const options = {map,position:new naver.maps.LatLng(lat,lng),title:group.first.name,
+       icon:{content:'<div class="place-pin"></div>',anchor:new naver.maps.Point(11,11)}};
      if (clustered) {
        options.icon = clusterIcon(group.count);
        options.title = '음식점 '+group.count+'곳 확대';

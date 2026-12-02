@@ -1,4 +1,6 @@
 /** WDS v1. Figma: https://www.figma.com/design/JkhTTv00jkP495WK1oXcXf */
+export const brand = { lime: '#D5F56C', charcoal: '#24291E', mist: '#F1F2EE' } as const;
+
 export const palette = {
   "common/100": "#FFFFFF",
   "common/0": "#000000",
@@ -46,72 +48,72 @@ export const palette = {
 } as const;
 export const semanticTokens = {
   "bg/canvas": {
-    "light": "#FFFFFF",
-    "dark": "#171719"
+    "light": "#F1F2EE",
+    "dark": "#171914"
   },
   "bg/subtle": {
-    "light": "#F7F7F8",
-    "dark": "#0F0F10"
+    "light": "#E7E9E2",
+    "dark": "#292D24"
   },
   "bg/surface": {
-    "light": "#FFFFFF",
-    "dark": "#212225"
+    "light": "#F7F8F3",
+    "dark": "#20231D"
   },
   "bg/hover": {
-    "light": "#F4F4F5",
-    "dark": "#292A2D"
+    "light": "#DFE3D8",
+    "dark": "#34392E"
   },
   "text/primary": {
-    "light": "#171719",
-    "dark": "#F7F7F8"
+    "light": "#1D211A",
+    "dark": "#F2F5EB"
   },
   "text/secondary": {
-    "light": "#5A5C63",
-    "dark": "#AEB0B6"
+    "light": "#5C6354",
+    "dark": "#B9C1AD"
   },
   "text/tertiary": {
-    "light": "#70737C",
-    "dark": "#989BA2"
+    "light": "#68705F",
+    "dark": "#A4AD97"
   },
   "text/disabled": {
-    "light": "#AEB0B6",
-    "dark": "#5A5C63"
+    "light": "#929987",
+    "dark": "#77806D"
   },
   "text/on-brand": {
-    "light": "#FFFFFF",
-    "dark": "#FFFFFF"
+    "light": "#D5F56C",
+    "dark": "#1D211A"
   },
   "brand/solid": {
-    "light": "#0066FF",
-    "dark": "#0066FF"
+    "light": "#24291E",
+    "dark": "#D5F56C"
   },
   "brand/hover": {
-    "light": "#005EEB",
-    "dark": "#005EEB"
+    "light": "#353D29",
+    "dark": "#C9EC58"
   },
   "brand/pressed": {
-    "light": "#0054D1",
-    "dark": "#0054D1"
+    "light": "#151A10",
+    "dark": "#BDDF4B"
   },
   "brand/text": {
-    "light": "#005EEB",
-    "dark": "#69A5FF"
+    "light": "#475B18",
+    "dark": "#D5F56C"
   },
   "brand/subtle": {
-    "light": "#EAF2FE",
-    "dark": "#001536"
+    "light": "#E5EFCF",
+    "dark": "#354220"
   },
   "border/default": {
-    "light": "#DBDCDF",
-    "dark": "#46474C"
+    "light": "#DCE0D4",
+    "dark": "#3D4534"
   },
   "border/input": {
-    "light": "#878A93",
-    "dark": "#70737C"
+    "light": "#B9C1AC",
+    "dark": "#6B765C"
   },
   "border/focus": {
-    "light": "#0066FF",
-    "dark": "#69A5FF"
+    "light": "#7D983F",
+    "dark": "#D5F56C"
   },
   "fill/disabled": {
     "light": "#F4F4F5",
@@ -147,7 +149,7 @@ export type ColorToken = keyof typeof semanticTokens;
 export const spacing = [0,2,4,8,12,16,20,24,32,40,48,64,80] as const;
 export const radii = [0, 4, 8, 12, 16, 24, 999] as const;
 export const breakpoints = { sm: 768, md: 992, lg: 1200, xl: 1600 } as const;
-export const fontFamily = 'Noto Sans KR';
+export const fontFamily = 'Pretendard';
 export const typography = {
   "Display": {
     "fontSize": 40,

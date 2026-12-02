@@ -54,8 +54,8 @@ export default function RestaurantDetail({place,mode,onBack}:Props) {
         style={badge} onPress={()=>details && Linking.openURL('tel:'+details.phone).catch(()=>Alert.alert('전화 앱을 열 수 없어요.'))}>
         <Text style={[styles.label,details?.phone ? primary : secondary]}>{details?.phone ? '전화' : '전화번호 미등록'}</Text>
       </Pressable>
-      <Pressable accessibilityRole="button" style={badge} onPress={copyLink}>
-        <Text accessibilityLiveRegion="polite" style={[styles.label,{color:color('brand/text')}]}>{copied ? '복사됨' : '링크 복사'}</Text>
+      <Pressable accessibilityRole="button" style={[styles.badge,{backgroundColor:color('brand/solid')}]} onPress={copyLink}>
+        <Text accessibilityLiveRegion="polite" style={[styles.label,{color:color('text/on-brand')}]}>{copied ? '복사됨' : '링크 복사'}</Text>
       </Pressable>
     </View>
   </ScrollView>;
@@ -63,10 +63,10 @@ export default function RestaurantDetail({place,mode,onBack}:Props) {
 const styles = StyleSheet.create({
   content:{paddingHorizontal:20,paddingBottom:24,gap:5},
   back:{alignSelf:'flex-start',minHeight:44,justifyContent:'center'},
-  name:{fontFamily:'Pretendard-Bold',fontSize:23},
+  name:{fontFamily:'Pretendard-Bold',fontSize:25},
   body:{fontFamily:'Pretendard-Regular',fontSize:15,lineHeight:22},
   label:{fontFamily:'Pretendard-SemiBold',fontSize:14},
-  hours:{marginTop:12,gap:4,marginBottom:5},
-  actions:{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:12},
+  hours:{marginTop:16,gap:6,marginBottom:9},
+  actions:{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:18},
   badge:{minHeight:40,paddingHorizontal:16,borderRadius:20,justifyContent:'center'},
 });

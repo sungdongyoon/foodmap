@@ -3,7 +3,7 @@ import {Animated, BackHandler, Easing, FlatList, Keyboard, PanResponder, Pressab
 import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 import {useFonts} from 'expo-font';
 import {StatusBar} from 'expo-status-bar';
-import {semanticTokens} from './tokens';
+import {brand,semanticTokens} from './tokens';
 import RestaurantDetail from './RestaurantDetail';
 import RestaurantMap from './RestaurantMap';
 import {type Restaurant, type Category, categories, hasVerifiedNightHours} from './restaurants';
@@ -41,7 +41,7 @@ function Home() {
       canvas:blend(semanticTokens['bg/canvas'].light, semanticTokens['bg/canvas'].dark),
       surface:blend(light,dark),
       subtle:blend(semanticTokens['bg/subtle'].light, semanticTokens['bg/subtle'].dark),
-      button:blend(light,'#FFE29A'),
+      button:blend(light,brand.lime),
     };
   },[transition]);
   function toggleNight() {
@@ -131,7 +131,7 @@ function Home() {
           ListEmptyComponent={<View><Text style={s.meta}>{search.message || (nightOnly ? '이 지역에서 야간 영업시간이 확인된 음식점이 아직 없어요.' : '검색 조건에 맞는 음식점이 없어요.')}</Text>
             {!!search.message && search.message !== '음식점을 불러오는 중이에요.' && <Text accessibilityRole="button" onPress={search.retry} style={s.name}>다시 시도</Text>}</View>}
           contentContainerStyle={s.list} renderItem={({item})=><Pressable accessibilityRole="button" onPress={()=>openDetail(item)} style={s.row}>
-            <Text style={s.name}>{item.name}</Text><Text style={s.meta}>{item.category.split(' > ').pop()} · {item.address}</Text>
+            <View style={s.rowHeading}><Text style={[s.name,{flex:1}]}>{item.name}</Text><Text style={s.chevron}>›</Text></View><Text style={s.meta}>{item.category.split(' > ').pop()} · {item.address}</Text>
           </Pressable>}/>
         </View>
       </Animated.View>
@@ -164,19 +164,19 @@ function makeStyles(mode: Mode) {
   const color = (name: keyof typeof semanticTokens) => semanticTokens[name][mode];
   return StyleSheet.create({
   searchAreaButton:{position:'absolute',top:12,alignSelf:'center',minHeight:34,paddingHorizontal:16,
-    justifyContent:'center',borderRadius:22,backgroundColor:color('bg/surface'),boxShadow:'0px 2px 10px rgba(0,0,0,0.18)'},
+    justifyContent:'center',borderRadius:18,backgroundColor:color('bg/surface'),boxShadow:'0px 3px 12px rgba(18,24,12,0.12)'},
   searchAreaLabel:{fontFamily:'Pretendard-SemiBold',fontSize:13,color:color('brand/text')},
-  nightButton:{position:'absolute',top:12,right:16,width:44,height:44,borderRadius:22,
+  nightButton:{position:'absolute',top:12,right:16,width:44,height:44,borderRadius:18,
     backgroundColor:color('bg/surface'),alignItems:'center',justifyContent:'center',boxShadow:'0px 2px 10px rgba(0,0,0,0.18)'},
   nightTarget:{width:'100%',height:'100%',alignItems:'center',justifyContent:'center'},
   moon:{width:22,height:22,borderRadius:11,overflow:'hidden',backgroundColor:'#F4B625'},
   moonCutout:{position:'absolute',width:20,height:20,borderRadius:10,top:-4,left:7,backgroundColor:color('bg/surface')},
-  off:{fontFamily:'Pretendard-Bold',fontSize:16,color:'#30230D'},
+  off:{fontFamily:'Pretendard-Bold',fontSize:16,color:brand.charcoal},
 
-  screen:{flex:1,backgroundColor:color('bg/canvas')},body:{flex:1},toolbar:{paddingTop:8,gap:2},
+  screen:{flex:1,backgroundColor:color('bg/canvas')},body:{flex:1},toolbar:{paddingTop:10,paddingBottom:4,gap:4},
   searchField:{
-    marginHorizontal:20, minHeight:46, borderRadius:14, backgroundColor:color('bg/subtle'),
-    borderWidth:1, borderColor:color('border/default'), flexDirection:'row', alignItems:'center',
+    marginHorizontal:20, minHeight:46, borderRadius:24, backgroundColor:color('bg/subtle'),
+    borderWidth:1, borderColor:'transparent', flexDirection:'row', alignItems:'center',
   },
   searchFocused:{borderColor:color('border/focus'),backgroundColor:color('bg/surface')},
   searchIcon:{width:18,height:18,marginLeft:14,marginRight:9},
@@ -185,18 +185,20 @@ function makeStyles(mode: Mode) {
   search:{flex:1,minHeight:44,paddingVertical:8,paddingRight:12,fontFamily:'Pretendard-Regular',fontSize:15,color:color('text/primary')},
   chips:{gap:4,paddingHorizontal:20,paddingBottom:2},
   chipTarget:{minHeight:44,minWidth:44,justifyContent:'center',alignItems:'center'},
-  chip:{paddingHorizontal:12,paddingVertical:5,borderRadius:20,backgroundColor:color('bg/subtle')},
+  chip:{paddingHorizontal:13,paddingVertical:5,borderRadius:20,backgroundColor:color('bg/subtle')},
   chipLabel:{fontFamily:'Pretendard-Medium',fontSize:12,lineHeight:18,color:color('text/secondary')},
   activeLabel:{color:color('text/on-brand')},
   active:{backgroundColor:color('brand/solid')},
   sheet:{
-    marginTop:-20, borderTopLeftRadius:20, borderTopRightRadius:20,
+    marginTop:-28, borderTopLeftRadius:28, borderTopRightRadius:28,
     backgroundColor:color('bg/surface'),
-    boxShadow:'0px -3px 14px rgba(23, 23, 25, 0.10)',
+    boxShadow:'0px -4px 20px rgba(18,24,12,0.12)',
   },
-  handleArea:{paddingHorizontal:20,paddingTop:8,paddingBottom:10},handle:{width:36,height:4,borderRadius:2,backgroundColor:color('border/input'),alignSelf:'center',marginBottom:12},
-  title:{fontSize:20,fontFamily:'Pretendard-Bold',color:color('text/primary')},count:{color:color('brand/text')},list:{paddingHorizontal:20},
-  row:{gap:4,paddingVertical:14,borderTopWidth:StyleSheet.hairlineWidth,borderColor:color('border/default')},
+  handleArea:{paddingHorizontal:20,paddingTop:10,paddingBottom:14},handle:{width:36,height:4,borderRadius:2,backgroundColor:color('border/input'),alignSelf:'center',marginBottom:12},
+  title:{fontSize:20,fontFamily:'Pretendard-Bold',color:color('text/primary')},count:{color:color('brand/text'),fontSize:15},list:{paddingHorizontal:20},
+  rowHeading:{flexDirection:'row',alignItems:'center',gap:12},
+  chevron:{fontFamily:'Pretendard-Regular',fontSize:24,color:color('text/secondary')},
+  row:{gap:5,paddingVertical:16,borderTopWidth:StyleSheet.hairlineWidth,borderColor:color('border/default')},
   name:{fontSize:17,fontFamily:'Pretendard-SemiBold',color:color('text/primary')},meta:{fontFamily:'Pretendard-Regular',fontSize:14,color:color('text/secondary'),lineHeight:21},
 });
 }
