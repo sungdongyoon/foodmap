@@ -1,3 +1,7 @@
+const attachHistoricalHours = require('./historicalHours.cjs');
+const {enrichPlaces,hasNightHours} = require('./hours.cjs');
+const selectPlaces = require('./selectPlaces.cjs');
+
 // Development uses Metro's origin so a phone on the same LAN can reach this route.
 async function searchPlaces(req, res, next) {
   const url = new URL(req.url, 'http://localhost');
@@ -18,11 +22,12 @@ async function searchPlaces(req, res, next) {
   const terms = (url.searchParams.get('q') || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
   try {
     const places = await loadArea(raw, key);
-    const matches = places.filter(place => {
+    const matches = attachHistoricalHours(enrichPlaces(places,bounds)).filter(place => {
       const text = (place.searchNames.join(' ') + ' ' + place.category + ' ' + place.address).toLowerCase();
-      return terms.every(term => (aliases[term] || [term]).some(word => text.includes(word)));
+      return (url.searchParams.get('night') !== '1' || hasNightHours(place.hours)) && terms.every(term => (aliases[term] || [term]).some(word => text.includes(word)));
     });
-    send(200,{places:matches.map(({searchNames, ...place}) => place),source:'소상공인시장진흥공단 상가(상권)정보'});
+    const selected = selectPlaces(matches,bounds);
+    send(200,{places:selected.map(({searchNames, ...place}) => place),source:'소상공인시장진흥공단 상가(상권)정보'});
   } catch (error) {
     send(502,{error:error instanceof ProviderError ? error.message : '공공데이터포털에 연결하지 못했어요.'});
   }
