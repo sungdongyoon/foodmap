@@ -16,6 +16,29 @@ type Mode = 'light' | 'dark';
 
 const clampFraction = (value: number) => Math.max(0.22, Math.min(0.86, value));
 
+function LoadingSpinner({mode}:{mode:Mode}) {
+  const [rotation] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const animation = Animated.loop(Animated.timing(rotation,{
+      toValue:1,duration:1000,easing:Easing.linear,useNativeDriver:true,
+    }));
+    animation.start();
+    return () => animation.stop();
+  },[rotation]);
+  return <View accessible={false} style={spinnerStyles.container}>
+    <View style={[spinnerStyles.track,{borderColor:semanticTokens['border/default'][mode]}]}/>
+    <Animated.View style={[spinnerStyles.arc,{
+      transform:[{rotate:rotation.interpolate({inputRange:[0,1],outputRange:['0deg','360deg']})}],
+    }]}/>
+  </View>;
+}
+const spinnerStyles = StyleSheet.create({
+  container:{width:34,height:34,alignItems:'center',justifyContent:'center'},
+  track:{position:'absolute',width:34,height:34,borderRadius:17,borderWidth:3},
+  arc:{position:'absolute',width:34,height:34,borderRadius:17,borderWidth:3,
+    borderColor:'transparent',borderTopColor:brand.lime,borderRightColor:brand.lime},
+});
+
 function Home() {
   const insets = useSafeAreaInsets();
   const closeVersion = useRef(0);
@@ -141,7 +164,7 @@ function Home() {
           <View style={s.handle}/><Text style={s.title}>음식점 <Text style={s.count}>{places.length}</Text></Text>
         </View>
         <FlatList data={places} keyExtractor={item=>item.id} keyboardShouldPersistTaps="handled"
-          ListEmptyComponent={<View><Text style={s.meta}>{search.message || (nightOnly ? '이 지역에서 야간 영업시간이 확인된 음식점이 아직 없어요.' : '검색 조건에 맞는 음식점이 없어요.')}</Text>
+          ListEmptyComponent={search.loading ? undefined : <View><Text style={s.meta}>{search.message || (nightOnly ? '이 지역에서 야간 영업시간이 확인된 음식점이 아직 없어요.' : '검색 조건에 맞는 음식점이 없어요.')}</Text>
             {!!search.message && <Text accessibilityRole="button" onPress={search.retry} style={s.name}>다시 시도</Text>}</View>}
           contentContainerStyle={[s.list,{paddingBottom:insets.bottom+12}]} renderItem={({item})=><Pressable accessibilityRole="button" onPress={()=>openDetail(item)} style={s.row}>
             <View style={s.rowHeading}><Text style={[s.name,{flex:1}]}>{item.name}</Text><Text style={s.chevron}>›</Text></View><Text style={s.meta}>{item.category.split(' > ').pop()} · {item.address}</Text>
@@ -162,6 +185,15 @@ function Home() {
       </Pressable>
       </Animated.View>
     </View>
+    {search.loading && (
+      <View pointerEvents="none" style={s.loadingOverlay}>
+        <View style={s.loadingCard} accessible accessibilityLabel="매장 정보를 불러오고 있습니다"
+          accessibilityLiveRegion="polite" accessibilityState={{busy:true}}>
+          <LoadingSpinner mode={mode}/>
+          <Text style={s.loadingText}>매장 정보를 불러오고 있습니다</Text>
+        </View>
+      </View>
+    )}
   </AnimatedSafeArea>;
 }
 export default function App() {
@@ -177,6 +209,10 @@ export default function App() {
 function makeStyles(mode: Mode) {
   const color = (name: keyof typeof semanticTokens) => semanticTokens[name][mode];
   return StyleSheet.create({
+  loadingOverlay:{position:'absolute',top:0,right:0,bottom:0,left:0,alignItems:'center',justifyContent:'center'},
+  loadingCard:{alignItems:'center',gap:14,paddingHorizontal:24,paddingVertical:27,borderRadius:16,
+    backgroundColor:color('bg/surface'),boxShadow:'0px 4px 24px rgba(0,0,0,0.16)'},
+  loadingText:{fontFamily:'Pretendard-SemiBold',fontSize:12,color:color('text/primary')},
   nightButton:{position:'absolute',top:12,right:16,width:44,height:44,borderRadius:18,
     backgroundColor:color('bg/surface'),alignItems:'center',justifyContent:'center',boxShadow:'0px 2px 10px rgba(0,0,0,0.18)'},
   nightTarget:{width:'100%',height:'100%',alignItems:'center',justifyContent:'center'},

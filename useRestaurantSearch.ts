@@ -18,12 +18,14 @@ function apiOrigin() {
 
 export function useRestaurantSearch(rect:string | null,query:string,category:Category,nightOnly=false) {
   const [places,setPlaces] = useState<Restaurant[]>([]);
+  const [loading,setLoading] = useState(false);
   const [message,setMessage] = useState('');
   const [attempt,setAttempt] = useState(0);
   useEffect(() => {
     if (!rect) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
+      setLoading(true);
       setMessage('');
       try {
         const q = [query.trim(),category==='전체'?'':category].filter(Boolean).join(' ');
@@ -40,9 +42,11 @@ export function useRestaurantSearch(rect:string | null,query:string,category:Cat
           setPlaces([]);
           setMessage(error instanceof Error ? error.message : '음식점 검색에 실패했어요.');
         }
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
       }
     },350);
     return () => {clearTimeout(timer); controller.abort();};
   },[rect,query,category,nightOnly,attempt]);
-  return {places,message,retry:()=>setAttempt(value=>value+1)};
+  return {places,message,loading,retry:()=>setAttempt(value=>value+1)};
 }
