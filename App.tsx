@@ -1,11 +1,12 @@
-import React, {useMemo,useRef,useState} from 'react';
-import {Animated, Easing, FlatList, Keyboard, PanResponder, Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
+import React, {useEffect,useMemo,useRef,useState} from 'react';
+import {Animated, BackHandler, Easing, FlatList, Keyboard, PanResponder, Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
 import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 import {useFonts} from 'expo-font';
 import {StatusBar} from 'expo-status-bar';
 import {semanticTokens} from './tokens';
+import RestaurantDetail from './RestaurantDetail';
 import RestaurantMap from './RestaurantMap';
-import {type Category, categories, hasVerifiedNightHours} from './restaurants';
+import {type Restaurant, type Category, categories, hasVerifiedNightHours} from './restaurants';
 
 import {useRestaurantSearch} from './useRestaurantSearch';
 
@@ -17,6 +18,19 @@ const clampFraction = (value: number) => Math.max(0.22, Math.min(0.86, value));
 
 function Home() {
   const [nightOnly,setNightOnly] = useState(false);
+  const [selected,setSelected] = useState<Restaurant | null>(null);
+  useEffect(() => {
+    if (!selected) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress',() => {
+      setSelected(null);
+      return true;
+    });
+    return () => subscription.remove();
+  },[selected]);
+  function openDetail(place: Restaurant) {
+    Keyboard.dismiss();
+    setSelected(place);
+  }
   const [transition] = useState(() => new Animated.Value(0));
   const surfaces = useMemo(() => {
     const blend = (light: string, dark: string) => transition.interpolate({
@@ -31,6 +45,7 @@ function Home() {
     };
   },[transition]);
   function toggleNight() {
+    setSelected(null);
     setNightOnly(!nightOnly);
     Animated.timing(transition, {
       toValue:nightOnly ? 0 : 1, duration:240,
@@ -84,13 +99,13 @@ function Home() {
           <View style={s.lens}/><View style={s.stem}/>
         </View>
         <TextInput style={s.search} accessibilityLabel="음식점 검색" placeholder="음식점 이름이나 메뉴 검색"
-          keyboardAppearance={mode} placeholderTextColor={semanticTokens['text/tertiary'][mode]} value={query} onChangeText={setQuery}
+          keyboardAppearance={mode} placeholderTextColor={semanticTokens['text/tertiary'][mode]} value={query} onChangeText={value => {setSelected(null); setQuery(value);}}
           onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
           underlineColorAndroid="transparent" returnKeyType="search" clearButtonMode="while-editing"/>
       </Animated.View>
       <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
         {categories.map(item => <Pressable key={item} accessibilityRole="button" accessibilityState={{selected:item===category}}
-          onPress={() => {setCategory(item); Keyboard.dismiss();}} style={s.chipTarget}>
+          onPress={() => {setSelected(null); setCategory(item); Keyboard.dismiss();}} style={s.chipTarget}>
           <View style={[s.chip,item===category && s.active]}>
           <Text style={[s.chipLabel,item===category && s.activeLabel]}>{item}</Text>
           </View>
@@ -98,8 +113,13 @@ function Home() {
       </ScrollView>
     </View>
     <View style={s.body} onLayout={e=>setHeight(e.nativeEvent.layout.height)}>
-      <RestaurantMap onBounds={onMapBounds} places={places} nightOnly={nightOnly}/>
-      <Animated.View style={[s.sheet,{backgroundColor:surfaces.surface,height:Animated.multiply(height,fraction)}]}>
+      <RestaurantMap onBounds={onMapBounds} onSelect={id => {
+        const place = places.find(item => item.id===id);
+        if (place) openDetail(place);
+      }} places={places} nightOnly={nightOnly}/>
+      <Animated.View style={[s.sheet,{backgroundColor:surfaces.surface,height:selected ? height*0.58 : Animated.multiply(height,fraction)}]}>
+        {selected && <RestaurantDetail key={selected.id} place={selected} mode={mode} onBack={()=>setSelected(null)}/>}
+        <View style={{flex:1,display:selected ? 'none' : 'flex'}}>
         <View {...drag.panHandlers} style={s.handleArea} accessible accessibilityRole="adjustable" accessibilityLabel="음식점 목록 높이"
           accessibilityActions={[{name:'increment'},{name:'decrement'}]} onAccessibilityAction={e=>{
             const delta = e.nativeEvent.actionName === 'increment' ? 0.2 : -0.2;
@@ -110,13 +130,14 @@ function Home() {
         <FlatList data={places} keyExtractor={item=>item.id} keyboardShouldPersistTaps="handled"
           ListEmptyComponent={<View><Text style={s.meta}>{search.message || (nightOnly ? '이 지역에서 야간 영업시간이 확인된 음식점이 아직 없어요.' : '검색 조건에 맞는 음식점이 없어요.')}</Text>
             {!!search.message && search.message !== '음식점을 불러오는 중이에요.' && <Text accessibilityRole="button" onPress={search.retry} style={s.name}>다시 시도</Text>}</View>}
-          contentContainerStyle={s.list} renderItem={({item})=><View style={s.row}>
+          contentContainerStyle={s.list} renderItem={({item})=><Pressable accessibilityRole="button" onPress={()=>openDetail(item)} style={s.row}>
             <Text style={s.name}>{item.name}</Text><Text style={s.meta}>{item.category.split(' > ').pop()} · {item.address}</Text>
-          </View>}/>
+          </Pressable>}/>
+        </View>
       </Animated.View>
       {visibleRect && visibleRect !== searchRect && (
         <Pressable accessibilityRole="button" style={s.searchAreaButton} hitSlop={{top:5,bottom:5}}
-          onPress={() => setSearchRect(visibleRect)}>
+          onPress={() => {setSelected(null); setSearchRect(visibleRect);}}>
           <Text style={s.searchAreaLabel}>이 지역에서 검색하기</Text>
         </Pressable>
       )}

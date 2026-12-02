@@ -64,7 +64,8 @@ function renderRestaurantMap(){
        options.title = '음식점 '+group.count+'곳 확대';
      }
      const marker = new naver.maps.Marker(options);
-     const listener = clustered && naver.maps.Event.addListener(marker,'click',() => {
+     const listener = naver.maps.Event.addListener(marker,'click',() => {
+       if (!clustered) { notify('place:'+group.first.id); return; }
        map.morph(marker.getPosition(),Math.min(map.getZoom()+2,map.getMaxZoom()));
      });
      markers.set(id,{marker,listener,count:group.count,lat,lng});
@@ -86,7 +87,7 @@ function renderRestaurantMap(){
 try { renderRestaurantMap(); } catch { notify('error'); }
 </script></html>`};
 
-export default function RestaurantMap({places,nightOnly,onBounds}: {onBounds:(rect:string)=>void; places: readonly Restaurant[]; nightOnly: boolean}) {
+export default function RestaurantMap({places,nightOnly,onBounds,onSelect}: {onSelect:(id:string)=>void; onBounds:(rect:string)=>void; places: readonly Restaurant[]; nightOnly: boolean}) {
   const mode = nightOnly ? 'dark' : 'light';
   const web = useRef<WebView<unknown>>(null);
   const [status,setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -105,6 +106,7 @@ export default function RestaurantMap({places,nightOnly,onBounds}: {onBounds:(re
     onError={() => setStatus('error')} onMessage={event => {
       const message = event.nativeEvent.data;
       if (/^bounds:-?[0-9.]+(?:,-?[0-9.]+){3}$/.test(message)) onBounds(message.slice(7));
+      if (message.startsWith('place:')) onSelect(message.slice(6));
       if (message === 'ready' || message === 'error') setStatus(message);
     }}/>;
 }
