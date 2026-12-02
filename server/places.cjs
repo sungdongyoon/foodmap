@@ -19,10 +19,10 @@ async function searchPlaces(req, res, next) {
   try {
     const places = await loadArea(raw, key);
     const matches = places.filter(place => {
-      const text = (place.name + ' ' + place.category + ' ' + place.address).toLowerCase();
+      const text = (place.searchNames.join(' ') + ' ' + place.category + ' ' + place.address).toLowerCase();
       return terms.every(term => (aliases[term] || [term]).some(word => text.includes(word)));
     });
-    send(200,{places:matches,source:'소상공인시장진흥공단 상가(상권)정보'});
+    send(200,{places:matches.map(({searchNames, ...place}) => place),source:'소상공인시장진흥공단 상가(상권)정보'});
   } catch (error) {
     send(502,{error:error instanceof ProviderError ? error.message : '공공데이터포털에 연결하지 못했어요.'});
   }
@@ -44,6 +44,20 @@ async function loadArea(rect,key) {
   if (cache.size>32) cache.delete(cache.keys().next().value);
   try { return await request; }
   catch (error) { if (cache.get(rect)?.request===request) cache.delete(rect); throw error; }
+}
+
+// The provider can issue several business IDs for one storefront.
+function storefrontKey(row, place) {
+  if (!place.address) return place.id;
+  const normalize = value => String(value ?? '').normalize('NFKC').toLowerCase().replace(/\s+/g,'');
+  let brand = normalize(row.bizesNm).replace(/^(?:주식회사|\(주\))|(?:주식회사|\(주\))$/g,'');
+  const branch = normalize(row.brchNm);
+  // Country-prefixed corporate names are only folded with explicit branch and location evidence.
+  if ((branch || brand.endsWith('점')) && /^한국.{3,}/u.test(brand)) brand = brand.slice(2);
+  const name = branch && !brand.endsWith(branch) ? brand + branch : brand;
+  return JSON.stringify([
+    name, normalize(place.address),
+  ]);
 }
 
 async function fetchArea(rect,key) {
@@ -70,12 +84,39 @@ async function fetchArea(rect,key) {
       if (!row.bizesId || !row.bizesNm || !row.lat || !row.lon || !(lat>=+miny && lat<=+maxy && lng>=+minx && lng<=+maxx)) continue;
       const id=String(row.bizesId);
       const name=[row.bizesNm,row.brchNm].filter(Boolean).join(' ');
-      places.set(id,{id,name,lat,lng,address:row.rdnmAdr || row.lnoAdr || '',
-        category:[row.indsMclsNm,row.indsSclsNm].filter(Boolean).join(' > ')});
+      const place = {id,name,lat,lng,address:row.rdnmAdr || row.lnoAdr || '',
+        category:[row.indsMclsNm,row.indsSclsNm].filter(Boolean).join(' > ')};
+      const storefront = storefrontKey(row,place);
+      const units = places.get(storefront) || new Map();
+      const unit = [row.dongNo,row.flrNo,row.hoNo].map(value => String(value ?? '').trim());
+      const unitKey = JSON.stringify(unit);
+      const existing = units.get(unitKey);
+      const searchNames = existing?.searchNames ?? [];
+      if (!searchNames.includes(name)) searchNames.push(name);
+      if (!existing || name.length < existing.name.length ||
+          (name.length === existing.name.length && id < existing.id)) {
+        units.set(unitKey,{...place,searchNames,unit});
+      }
+      places.set(storefront,units);
     }
     received+=rows.length;
     if (!rows.length || received>=Number(body.totalCount)) break;
     if (page===10) throw new ProviderError('음식점이 많은 지역이에요. 지도를 확대해 주세요.');
   }
-  return [...places.values()];
+  const result = [];
+  for (const units of places.values()) {
+    const entries = [...units.values()];
+    for (const entry of entries) {
+      // Absorb missing unit details only when exactly one more specific record fits.
+      const candidates = entries.filter(other => other !== entry &&
+        entry.unit.every((value,index) => !value || value === other.unit[index]));
+      if (candidates.length === 1) {
+        candidates[0].searchNames.push(...entry.searchNames);
+      } else {
+        const {unit, ...place} = entry;
+        result.push(place);
+      }
+    }
+  }
+  return result;
 }
