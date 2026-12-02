@@ -16,7 +16,7 @@ function apiOrigin() {
   throw new Error('음식점 검색 서버 주소를 설정해 주세요.');
 }
 
-export function useRestaurantSearch(rect:string | null,query:string,category:Category) {
+export function useRestaurantSearch(rect:string | null,query:string,category:Category,nightOnly=false) {
   const [places,setPlaces] = useState<Restaurant[]>([]);
   const [message,setMessage] = useState('');
   const [attempt,setAttempt] = useState(0);
@@ -24,12 +24,13 @@ export function useRestaurantSearch(rect:string | null,query:string,category:Cat
     if (!rect) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
-      setMessage('음식점을 불러오는 중이에요.');
+      setMessage('');
       try {
         const q = [query.trim(),category==='전체'?'':category].filter(Boolean).join(' ');
         const url = new URL('/api/places',apiOrigin());
         url.searchParams.set('rect',rect);
         url.searchParams.set('q',q);
+        url.searchParams.set('night',nightOnly ? '1' : '0');
         const response = await fetch(url.toString(),{signal:controller.signal});
         const data = await response.json();
         if (!response.ok || !Array.isArray(data.places)) throw new Error(data.error || '음식점 검색에 실패했어요.');
@@ -42,6 +43,6 @@ export function useRestaurantSearch(rect:string | null,query:string,category:Cat
       }
     },350);
     return () => {clearTimeout(timer); controller.abort();};
-  },[rect,query,category,attempt]);
+  },[rect,query,category,nightOnly,attempt]);
   return {places,message,retry:()=>setAttempt(value=>value+1)};
 }

@@ -1,6 +1,6 @@
-import React, {useEffect,useMemo,useRef,useState} from 'react';
+import React, {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {Animated, BackHandler, Easing, FlatList, Keyboard, PanResponder, Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
-import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
+import {SafeAreaProvider, SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useFonts} from 'expo-font';
 import {StatusBar} from 'expo-status-bar';
 import {brand,semanticTokens} from './tokens';
@@ -17,7 +17,11 @@ type Mode = 'light' | 'dark';
 const clampFraction = (value: number) => Math.max(0.22, Math.min(0.86, value));
 
 function Home() {
+  const insets = useSafeAreaInsets();
+  const closeVersion = useRef(0);
+  const [detailHeight,setDetailHeight] = useState(340);
   const [nightOnly,setNightOnly] = useState(false);
+  const [detailOffset] = useState(() => new Animated.Value(0));
   const [selected,setSelected] = useState<Restaurant | null>(null);
   useEffect(() => {
     if (!selected) return;
@@ -29,6 +33,9 @@ function Home() {
   },[selected]);
   function openDetail(place: Restaurant) {
     Keyboard.dismiss();
+    closeVersion.current++;
+    detailOffset.stopAnimation();
+    detailOffset.setValue(0);
     setSelected(place);
   }
   const [transition] = useState(() => new Animated.Value(0));
@@ -60,14 +67,21 @@ function Home() {
   const [height,setHeight] = useState(0);
   const [fraction] = useState(() => new Animated.Value(0.36));
   const start = useRef(0.36);
+  const closeDetail = useCallback(() => {
+    const version = ++closeVersion.current;
+    Animated.timing(detailOffset,{
+      toValue:height,duration:180,useNativeDriver:false,
+    }).start(({finished}) => {
+      if (finished && closeVersion.current === version) setSelected(null);
+    });
+  },[detailOffset,height]);
 
-  const [visibleRect,setVisibleRect] = useState<string | null>(null);
+
   const [searchRect,setSearchRect] = useState<string | null>(null);
   function onMapBounds(rect:string) {
-    setVisibleRect(rect);
-    setSearchRect(previous => previous ?? rect);
+    setSearchRect(rect);
   }
-  const search = useRestaurantSearch(searchRect,query,category);
+  const search = useRestaurantSearch(searchRect,query,category,nightOnly);
   const places = useMemo(() => nightOnly ? search.places.filter(hasVerifiedNightHours) : search.places,[search.places,nightOnly]);
   // PanResponder stores these callbacks; ref access happens only during touch events.
   // eslint-disable-next-line react-hooks/refs
@@ -91,7 +105,7 @@ function Home() {
     },
   }),[height,fraction]);
 
-  return <AnimatedSafeArea style={[s.screen,{backgroundColor:surfaces.canvas}]}>
+  return <AnimatedSafeArea edges={['top','left','right']} style={[s.screen,{backgroundColor:surfaces.canvas}]}>
     <StatusBar style={nightOnly ? 'light' : 'dark'}/>
     <View style={s.toolbar}>
       <Animated.View style={[s.searchField, focused && s.searchFocused,{backgroundColor:focused ? surfaces.surface : surfaces.subtle}]}>
@@ -113,13 +127,12 @@ function Home() {
       </ScrollView>
     </View>
     <View style={s.body} onLayout={e=>setHeight(e.nativeEvent.layout.height)}>
-      <RestaurantMap onBounds={onMapBounds} onSelect={id => {
-        const place = places.find(item => item.id===id);
-        if (place) openDetail(place);
-      }} places={places} nightOnly={nightOnly}/>
-      <Animated.View style={[s.sheet,{backgroundColor:surfaces.surface,height:selected ? height*0.58 : Animated.multiply(height,fraction)}]}>
-        {selected && <RestaurantDetail key={selected.id} place={selected} mode={mode} onBack={()=>setSelected(null)}/>}
-        <View style={{flex:1,display:selected ? 'none' : 'flex'}}>
+      <RestaurantMap bottomOverlayHeight={Math.min(detailHeight,height*0.72)} selected={selected} onBounds={onMapBounds} onSelect={openDetail}
+        places={places} nightOnly={nightOnly}/>
+      <Animated.View pointerEvents={selected ? 'none' : 'auto'}
+        style={[s.sheet,{backgroundColor:surfaces.surface,height:Animated.multiply(height,fraction),
+          display:selected ? 'none' : 'flex'}]}>
+        <View style={{flex:1}}>
         <View {...drag.panHandlers} style={s.handleArea} accessible accessibilityRole="adjustable" accessibilityLabel="음식점 목록 높이"
           accessibilityActions={[{name:'increment'},{name:'decrement'}]} onAccessibilityAction={e=>{
             const delta = e.nativeEvent.actionName === 'increment' ? 0.2 : -0.2;
@@ -129,17 +142,18 @@ function Home() {
         </View>
         <FlatList data={places} keyExtractor={item=>item.id} keyboardShouldPersistTaps="handled"
           ListEmptyComponent={<View><Text style={s.meta}>{search.message || (nightOnly ? '이 지역에서 야간 영업시간이 확인된 음식점이 아직 없어요.' : '검색 조건에 맞는 음식점이 없어요.')}</Text>
-            {!!search.message && search.message !== '음식점을 불러오는 중이에요.' && <Text accessibilityRole="button" onPress={search.retry} style={s.name}>다시 시도</Text>}</View>}
-          contentContainerStyle={s.list} renderItem={({item})=><Pressable accessibilityRole="button" onPress={()=>openDetail(item)} style={s.row}>
+            {!!search.message && <Text accessibilityRole="button" onPress={search.retry} style={s.name}>다시 시도</Text>}</View>}
+          contentContainerStyle={[s.list,{paddingBottom:insets.bottom+12}]} renderItem={({item})=><Pressable accessibilityRole="button" onPress={()=>openDetail(item)} style={s.row}>
             <View style={s.rowHeading}><Text style={[s.name,{flex:1}]}>{item.name}</Text><Text style={s.chevron}>›</Text></View><Text style={s.meta}>{item.category.split(' > ').pop()} · {item.address}</Text>
           </Pressable>}/>
         </View>
       </Animated.View>
-      {visibleRect && visibleRect !== searchRect && (
-        <Pressable accessibilityRole="button" style={s.searchAreaButton} hitSlop={{top:5,bottom:5}}
-          onPress={() => {setSelected(null); setSearchRect(visibleRect);}}>
-          <Text style={s.searchAreaLabel}>이 지역에서 검색하기</Text>
-        </Pressable>
+      {selected && (
+        <Animated.View style={[s.sheet,{backgroundColor:surfaces.surface,
+          height:Math.min(detailHeight,height*0.72),transform:[{translateY:detailOffset}]}]}>
+          <RestaurantDetail key={selected.id} place={selected} mode={mode} offset={detailOffset}
+            bottomInset={insets.bottom} onContentHeight={setDetailHeight} onBack={closeDetail}/>
+        </Animated.View>
       )}
       <Animated.View style={[s.nightButton,{backgroundColor:surfaces.button}]}>
       <Pressable style={s.nightTarget} accessibilityRole="switch" accessibilityLabel="야간 영업 음식점 필터"
@@ -163,9 +177,6 @@ export default function App() {
 function makeStyles(mode: Mode) {
   const color = (name: keyof typeof semanticTokens) => semanticTokens[name][mode];
   return StyleSheet.create({
-  searchAreaButton:{position:'absolute',top:12,alignSelf:'center',minHeight:34,paddingHorizontal:16,
-    justifyContent:'center',borderRadius:18,backgroundColor:color('bg/surface'),boxShadow:'0px 3px 12px rgba(18,24,12,0.12)'},
-  searchAreaLabel:{fontFamily:'Pretendard-SemiBold',fontSize:13,color:color('brand/text')},
   nightButton:{position:'absolute',top:12,right:16,width:44,height:44,borderRadius:18,
     backgroundColor:color('bg/surface'),alignItems:'center',justifyContent:'center',boxShadow:'0px 2px 10px rgba(0,0,0,0.18)'},
   nightTarget:{width:'100%',height:'100%',alignItems:'center',justifyContent:'center'},
@@ -173,7 +184,7 @@ function makeStyles(mode: Mode) {
   moonCutout:{position:'absolute',width:20,height:20,borderRadius:10,top:-4,left:7,backgroundColor:color('bg/surface')},
   off:{fontFamily:'Pretendard-Bold',fontSize:16,color:brand.charcoal},
 
-  screen:{flex:1,backgroundColor:color('bg/canvas')},body:{flex:1},toolbar:{paddingTop:10,paddingBottom:4,gap:4},
+  screen:{flex:1,backgroundColor:color('bg/canvas')},body:{flex:1,overflow:'hidden'},toolbar:{paddingTop:10,paddingBottom:4,gap:4},
   searchField:{
     marginHorizontal:20, minHeight:46, borderRadius:24, backgroundColor:color('bg/subtle'),
     borderWidth:1, borderColor:'transparent', flexDirection:'row', alignItems:'center',
@@ -190,7 +201,7 @@ function makeStyles(mode: Mode) {
   activeLabel:{color:color('text/on-brand')},
   active:{backgroundColor:color('brand/solid')},
   sheet:{
-    marginTop:-28, borderTopLeftRadius:28, borderTopRightRadius:28,
+    position:'absolute',left:0,right:0,bottom:0, borderTopLeftRadius:28, borderTopRightRadius:28,
     backgroundColor:color('bg/surface'),
     boxShadow:'0px -4px 20px rgba(18,24,12,0.12)',
   },
